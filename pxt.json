@@ -2,6 +2,7 @@
     "name": "pxt-jtscratch",
     "version": "0.0.1",
     "description": "MakeCode extension for micro:bit to work with jtScratch / jtS3H",
+    "license": "MIT",
     "dependencies": {
         "core": "*",
         "microphone": "*"
