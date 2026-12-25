@@ -3,14 +3,18 @@
     "version": "0.0.1",
     "description": "MakeCode extension for micro:bit to work with jtScratch / jtS3H",
     "dependencies": {
-        "core": "*"
+        "core": "*",
+        "microphone": "*"
     },
     "files": [
         "README.md",
-        "main.ts"
+        "jtscratch.ts"
     ],
     "supportedTargets": [
         "microbit"
     ],
-    "public": true
+    "public": true,
+    "testFiles": [
+        "test.ts"
+    ]
 }
