@@ -4,7 +4,8 @@ input.onButtonPressed(Button.A, function () {
     led.toggle(0, 0)
 })
 jtScratch.startUsb()
-// Send each message back. "lines" and "long <character>" check a line break and long messages.
+// Send each message back. "lines" and "long <character>" check a line break and long messages;
+// "refuse" and "accept" switch the commands from Scratch.
 jtScratch.onMessage(function (receivedText: string) {
     if (receivedText == "lines") {
         jtScratch.sendMessage("a\nb")
@@ -14,6 +15,8 @@ jtScratch.onMessage(function (receivedText: string) {
         for (let k = 0; k < 60; k++) text += receivedText.substr(5)
         jtScratch.sendMessage(text)
     } else {
+        if (receivedText == "refuse") jtScratch.setCommands(jtScratch.Commands.Refuse)
+        if (receivedText == "accept") jtScratch.setCommands(jtScratch.Commands.Accept)
         jtScratch.sendMessage(receivedText)
     }
 })

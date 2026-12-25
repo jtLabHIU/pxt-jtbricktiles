@@ -10,6 +10,8 @@
  *   !l                       logo touched (V2, after "lw")
  *   !m <text>                message from the user's program
  * Messages are printable ASCII only; Scratch replaces the other characters before sending.
+ * While the user's program refuses commands, only "hi", "dn" and "m" run, the other commands are
+ * answered with "<ID> ?commands off", and no event but "!m" is sent.
  *
  * MakeCode keeps only the last handler of an event, so a handler here and an "on button pressed"
  * block of the user's program would remove each other. The events are therefore found by polling.
@@ -18,6 +20,15 @@
  */
 //% color=#4C97FF icon="\uf1e6" block="jtScratch"
 namespace jtScratch {
+    export enum Commands {
+        //% block="accept"
+        //% block.loc.ja="受け付ける"
+        Accept,
+        //% block="refuse"
+        //% block.loc.ja="受け付けない"
+        Refuse
+    }
+
     const PROGRAM_VERSION = "jtScratch-uart 2"
     // How often the buttons, gestures and touches are looked at (ms).
     const WATCH_INTERVAL = 20
@@ -29,6 +40,7 @@ namespace jtScratch {
 
     let writeLine: (line: string) => void = null
     let messageHandler: (receivedText: string) => void = null
+    let refusing = false
     // The turns to send: the next one to give out, and the one that may send now.
     let nextTurn = 0
     let currentTurn = 0
@@ -47,7 +59,7 @@ namespace jtScratch {
     }
 
     function notify(event: string) {
-        send("!" + event)
+        if (!refusing) send("!" + event)
     }
 
     function digitalPin(n: number): DigitalPin {
@@ -217,9 +229,16 @@ namespace jtScratch {
     function run(command: string, args: string[], rest: string): string {
         const a = args.length > 0 ? parseFloat(args[0]) : 0
         const b = args.length > 1 ? parseFloat(args[1]) : 0
+        if (command == "hi") return PROGRAM_VERSION
+        if (command == "dn") return control.deviceName()
+        // message: answered at once, without waiting for the user's program
+        if (command == "m") {
+            if (messageHandler) control.inBackground(function () { messageHandler(rest) })
+            return ""
+        }
+        if (refusing) return "?commands off"
         if (V2_COMMANDS.indexOf(command) >= 0) return runV2(command, a)
         // display
-        if (command == "hi") return PROGRAM_VERSION
         if (command == "t") { basic.showString(rest, scrollInterval); return "" }
         if (command == "n") { basic.showNumber(a, scrollInterval); return "" }
         if (command == "i") {
@@ -305,12 +324,6 @@ namespace jtScratch {
             if (command == "ap") { pins.analogSetPeriod(pin, b); return "" }
             if (command == "sw") { pins.servoSetPulse(pin, b); return "" }
             pins.servoWritePin(pin, b)
-            return ""
-        }
-        if (command == "dn") return control.deviceName()
-        // message: answered at once, without waiting for the user's program
-        if (command == "m") {
-            if (messageHandler) control.inBackground(function () { messageHandler(rest) })
             return ""
         }
         return "?unknown command"
@@ -449,7 +462,7 @@ namespace jtScratch {
             const c = bytes[k]
             if (c < 32 || c > 126) bytes[k] = c == 10 || c == 13 ? 32 : 63
         }
-        notify("m " + bytes.toString())
+        send("!m " + bytes.toString())
     }
 
     /**
@@ -463,5 +476,17 @@ namespace jtScratch {
     //% weight=80
     export function onMessage(handler: (receivedText: string) => void): void {
         messageHandler = handler
+    }
+
+    /**
+     * Accept or refuse the commands from Scratch. While they are refused, only messages are exchanged.
+     */
+    //% blockId=jtscratch_set_commands
+    //% block="$mode commands from Scratch"
+    //% block.loc.ja="Scratchからの命令を $mode"
+    //% jsdoc.loc.ja="Scratchからの命令を受け付けるかを切り替えます。受け付けない間は、メッセージだけをやりとりします。"
+    //% weight=70
+    export function setCommands(mode: Commands): void {
+        refusing = mode == Commands.Refuse
     }
 }
