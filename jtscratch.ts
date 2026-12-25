@@ -8,6 +8,8 @@
  *   !g <gesture>             gesture (shake, logoUp, ..., freeFall; 3g, 6g, 8g after "gw <name>")
  *   !t <pin>                 pin P0-P2 touched and released (after "tw <pin>")
  *   !l                       logo touched (V2, after "lw")
+ *   !m <text>                message from the user's program
+ * Messages are printable ASCII only; Scratch replaces the other characters before sending.
  *
  * MakeCode keeps only the last handler of an event, so a handler here and an "on button pressed"
  * block of the user's program would remove each other. The events are therefore found by polling.
@@ -22,21 +24,26 @@ namespace jtScratch {
     // How long to wait for more bytes from the USB cable (ms), and how many to keep without a newline.
     const READ_INTERVAL = 5
     const MAX_PENDING = 512
+    // The longest message to Scratch (characters).
+    const MAX_MESSAGE = 50
 
     let writeLine: (line: string) => void = null
-    let sending = false
+    let messageHandler: (receivedText: string) => void = null
+    // The turns to send: the next one to give out, and the one that may send now.
+    let nextTurn = 0
+    let currentTurn = 0
     let scrollInterval = 150
     let touchWatched: number[] = []
     let touchStates = [false, false, false]
     let logoWatched = false
     let gesturesWatched: string[] = []
 
-    // Send one whole line; fibers wait so that two lines never mix.
+    // Send one whole line; fibers wait for their turn, so two lines never mix and the order stays.
     function send(line: string) {
-        while (sending) basic.pause(1)
-        sending = true
+        const turn = nextTurn++
+        while (turn != currentTurn) basic.pause(1)
         writeLine(line)
-        sending = false
+        currentTurn++
     }
 
     function notify(event: string) {
@@ -301,6 +308,11 @@ namespace jtScratch {
             return ""
         }
         if (command == "dn") return control.deviceName()
+        // message: answered at once, without waiting for the user's program
+        if (command == "m") {
+            if (messageHandler) control.inBackground(function () { messageHandler(rest) })
+            return ""
+        }
         return "?unknown command"
     }
 
@@ -379,8 +391,7 @@ namespace jtScratch {
 
     // Read the lines from the USB cable. serial.readUntil() returns everything that has arrived when it
     // wakes up, so lines sent in a row would be joined or cut. The bytes are kept until the newline
-    // comes, so a character of several bytes is never split. "on data received" is not used either,
-    // since the user's program may have its own.
+    // comes. "on data received" is not used either, since the user's program may have its own.
     function readSerial() {
         let pending = control.createBuffer(0)
         while (true) {
@@ -418,5 +429,39 @@ namespace jtScratch {
         // serial.writeLine() pads the line with spaces, so send the newline here.
         startWith(function (line: string) { serial.writeString(line + "\n") })
         control.inBackground(readSerial)
+    }
+
+    /**
+     * Send a message to Scratch. Use letters, digits and symbols of ASCII, up to 50 characters.
+     * @param text the message, eg: "hello"
+     */
+    //% blockId=jtscratch_send_message
+    //% block="send message $text to Scratch"
+    //% block.loc.ja="Scratchへメッセージ $text を送る"
+    //% jsdoc.loc.ja="Scratchへメッセージを送ります。半角の英数字と記号で、50文字まで送れます。"
+    //% text.shadow=text
+    //% weight=90
+    export function sendMessage(text: string): void {
+        if (!writeLine) return
+        // A line break becomes a space, and any other byte outside printable ASCII becomes "?".
+        const bytes = control.createBufferFromUTF8(text.substr(0, MAX_MESSAGE))
+        for (let k = 0; k < bytes.length; k++) {
+            const c = bytes[k]
+            if (c < 32 || c > 126) bytes[k] = c == 10 || c == 13 ? 32 : 63
+        }
+        notify("m " + bytes.toString())
+    }
+
+    /**
+     * Do something when a message comes from Scratch.
+     */
+    //% blockId=jtscratch_on_message
+    //% block="on message $receivedText from Scratch"
+    //% block.loc.ja="Scratchからメッセージを受け取ったとき $receivedText"
+    //% jsdoc.loc.ja="Scratchからメッセージが届いたときに、中のブロックを実行します。"
+    //% draggableParameters="reporter"
+    //% weight=80
+    export function onMessage(handler: (receivedText: string) => void): void {
+        messageHandler = handler
     }
 }

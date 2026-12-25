@@ -4,3 +4,16 @@ input.onButtonPressed(Button.A, function () {
     led.toggle(0, 0)
 })
 jtScratch.startUsb()
+// Send each message back. "lines" and "long <character>" check a line break and long messages.
+jtScratch.onMessage(function (receivedText: string) {
+    if (receivedText == "lines") {
+        jtScratch.sendMessage("a\nb")
+        jtScratch.sendMessage("0123456789012345678901234567890123456789012345678901234567890")
+    } else if (receivedText.substr(0, 5) == "long ") {
+        let text = ""
+        for (let k = 0; k < 60; k++) text += receivedText.substr(5)
+        jtScratch.sendMessage(text)
+    } else {
+        jtScratch.sendMessage(receivedText)
+    }
+})
