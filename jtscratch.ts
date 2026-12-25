@@ -102,6 +102,16 @@ namespace jtScratch {
         return (n >= 0 && n <= 4) || n == 10
     }
 
+    // P3, P4 and P10 also drive the LEDs. On the V2, reading them while the display is on stops the light
+    // and sound sensors, or even the whole program, so the display is off during the reading.
+    function readAnalog(n: number): number {
+        const shared = !isV1() && (n == 3 || n == 4 || n == 10)
+        if (shared) led.enable(false)
+        const value = pins.analogReadPin(analogPin(n))
+        if (shared) led.enable(true)
+        return value
+    }
+
     function touchPin(n: number): TouchPin {
         return 100 + n
     }
@@ -320,7 +330,7 @@ namespace jtScratch {
             if (!isAnalogPin(a)) return "?bad pin"
             const pin = analogPin(a)
             if (command == "aw") { pins.analogWritePin(pin, b); return "" }
-            if (command == "ad") return "" + pins.analogReadPin(pin)
+            if (command == "ad") return "" + readAnalog(a)
             if (command == "ap") { pins.analogSetPeriod(pin, b); return "" }
             if (command == "sw") { pins.servoSetPulse(pin, b); return "" }
             pins.servoWritePin(pin, b)
