@@ -13,6 +13,10 @@
  * While the user's program refuses commands, only "hi", "dn" and "m" run, the other commands are
  * answered with "<ID> ?commands off", and no event but "!m" is sent.
  *
+ * The sound commands take about 10 KB of the small flash of the micro:bit V1, too much together with
+ * "radio". They are built in only when the user's program calls useSounds(); otherwise they are
+ * answered with "<ID> ?sound off".
+ *
  * MakeCode keeps only the last handler of an event, so a handler here and an "on button pressed"
  * block of the user's program would remove each other. The events are therefore found by polling.
  *
@@ -41,6 +45,9 @@ namespace jtScratch {
     let writeLine: (line: string) => void = null
     let messageHandler: (receivedText: string) => void = null
     let refusing = false
+    let soundRunner: (command: string, a: number, b: number) => string = null
+    let barHigh = 0
+    let barHighTime = 0
     // The turns to send: the next one to give out, and the one that may send now.
     let nextTurn = 0
     let currentTurn = 0
@@ -62,28 +69,9 @@ namespace jtScratch {
         if (!refusing) send("!" + event)
     }
 
+    // The pins of MakeCode are numbered 100 + n in every version.
     function digitalPin(n: number): DigitalPin {
-        switch (n) {
-            case 0: return DigitalPin.P0
-            case 1: return DigitalPin.P1
-            case 2: return DigitalPin.P2
-            case 3: return DigitalPin.P3
-            case 4: return DigitalPin.P4
-            case 5: return DigitalPin.P5
-            case 6: return DigitalPin.P6
-            case 7: return DigitalPin.P7
-            case 8: return DigitalPin.P8
-            case 9: return DigitalPin.P9
-            case 10: return DigitalPin.P10
-            case 11: return DigitalPin.P11
-            case 12: return DigitalPin.P12
-            case 13: return DigitalPin.P13
-            case 14: return DigitalPin.P14
-            case 15: return DigitalPin.P15
-            case 16: return DigitalPin.P16
-            case 19: return DigitalPin.P19
-            default: return DigitalPin.P20
-        }
+        return 100 + n
     }
 
     function isDigitalPin(n: number): boolean {
@@ -91,14 +79,7 @@ namespace jtScratch {
     }
 
     function analogPin(n: number): AnalogPin {
-        switch (n) {
-            case 0: return AnalogPin.P0
-            case 1: return AnalogPin.P1
-            case 2: return AnalogPin.P2
-            case 3: return AnalogPin.P3
-            case 4: return AnalogPin.P4
-            default: return AnalogPin.P10
-        }
+        return 100 + n
     }
 
     function isAnalogPin(n: number): boolean {
@@ -106,9 +87,7 @@ namespace jtScratch {
     }
 
     function touchPin(n: number): TouchPin {
-        if (n == 1) return TouchPin.P1
-        if (n == 2) return TouchPin.P2
-        return TouchPin.P0
+        return 100 + n
     }
 
     function dimension(name: string): Dimension {
@@ -120,23 +99,14 @@ namespace jtScratch {
 
     const GESTURE_NAMES = ["shake", "logoUp", "logoDown", "screenUp", "screenDown", "tiltLeft", "tiltRight",
         "freeFall", "3g", "6g", "8g"]
+    // The values of Gesture in the order of GESTURE_NAMES.
+    const GESTURE_IDS = hex`0b0102050603040708090a`
     // The first gestures of GESTURE_NAMES can be polled; 3g, 6g and 8g cannot.
     const POLLED_GESTURES = 8
 
+    // An unknown name is taken as shake.
     function gesture(name: string): Gesture {
-        switch (GESTURE_NAMES.indexOf(name)) {
-            case 1: return Gesture.LogoUp
-            case 2: return Gesture.LogoDown
-            case 3: return Gesture.ScreenUp
-            case 4: return Gesture.ScreenDown
-            case 5: return Gesture.TiltLeft
-            case 6: return Gesture.TiltRight
-            case 7: return Gesture.FreeFall
-            case 8: return Gesture.ThreeG
-            case 9: return Gesture.SixG
-            case 10: return Gesture.EightG
-            default: return Gesture.Shake
-        }
+        return GESTURE_IDS[Math.max(0, GESTURE_NAMES.indexOf(name))]
     }
 
     // Send "!g <name>" when a gesture of 3g, 6g or 8g happens; each one is listened to once.
@@ -154,37 +124,42 @@ namespace jtScratch {
         }
         return -1
     }
-    function melody(index: number): Melodies {
-        switch (index) {
-            case 1: return Melodies.Entertainer
-            case 2: return Melodies.Prelude
-            case 3: return Melodies.Ode
-            case 4: return Melodies.Nyan
-            case 5: return Melodies.Ringtone
-            case 6: return Melodies.Funk
-            case 7: return Melodies.Blues
-            case 8: return Melodies.Birthday
-            case 9: return Melodies.Wedding
-            case 10: return Melodies.Funeral
-            case 11: return Melodies.Punchline
-            case 12: return Melodies.Baddy
-            case 13: return Melodies.Chase
-            case 14: return Melodies.BaDing
-            case 15: return Melodies.Wawawawaa
-            case 16: return Melodies.JumpUp
-            case 17: return Melodies.JumpDown
-            case 18: return Melodies.PowerUp
-            case 19: return Melodies.PowerDown
-            default: return Melodies.Dadadadum
-        }
-    }
 
     function flag(value: boolean): string {
         return value ? "1" : "0"
     }
 
     // Commands of the micro:bit V2 only.
-    const V2_COMMANDS = ["sl", "lg", "lw", "se", "sp"]
+    const V2_COMMANDS = ["sl", "lg", "lw"]
+    const SOUND_COMMANDS = ["pt", "rt", "rs", "ms", "vo", "tp", "ml", "se", "sp"]
+
+    // Like led.plotBarGraph(), which would also write the value to the USB cable.
+    function barGraph(value: number, high: number) {
+        if (isNaN(value)) {
+            basic.clearScreen()
+            return
+        }
+        value = Math.abs(value)
+        // Without "high", the largest value of the last 10 seconds is the top.
+        const now = input.runningTime()
+        if (high > 0) barHigh = high
+        else if (value > barHigh || now - barHighTime > 10000) {
+            barHigh = value
+            barHighTime = now
+        }
+        const level = barHigh > 0 ? value * 16 / barHigh : 0
+        for (let k = 0; k < 15; k++) {
+            const x = k % 3
+            const y = 4 - Math.idiv(k, 3)
+            if (k > level) {
+                led.unplot(2 - x, y)
+                led.unplot(2 + x, y)
+            } else {
+                led.plot(2 - x, y)
+                led.plot(2 + x, y)
+            }
+        }
+    }
 
     // The state for polling: "<A><B> <index of the gesture in GESTURE_NAMES, or -1> <touch of each pin>",
     // such as "10 3 01" for "st 0 2" while A is pressed, the screen is up and P2 is touched.
@@ -216,8 +191,21 @@ namespace jtScratch {
     function runV2(command: string, a: number): string {
         if (command == "sl") return "" + input.soundLevel()
         if (command == "lg") return flag(input.logoIsPressed())
-        if (command == "lw") {
-            logoWatched = true
+        logoWatched = true
+        return ""
+    }
+
+    // The sound commands; reached only through useSounds().
+    function runSound(command: string, a: number, b: number): string {
+        if (command == "pt") { music.playTone(a, b); return "" }
+        if (command == "rt") { music.ringTone(a); return "" }
+        if (command == "rs") { music.rest(a); return "" }
+        if (command == "ms") { music.stopAllSounds(); return "" }
+        if (command == "vo") { music.setVolume(a); return "" }
+        if (command == "tp") { music.setTempo(a); return "" }
+        if (command == "ml") {
+            // The numbers are the values of Melodies.
+            music.startMelody(music.builtInMelody(a >= 0 && a < 20 ? a : 0), MelodyOptions.Once)
             return ""
         }
         if (command == "se") { playSound(a); return "" }
@@ -238,6 +226,7 @@ namespace jtScratch {
         }
         if (refusing) return "?commands off"
         if (V2_COMMANDS.indexOf(command) >= 0) return runV2(command, a)
+        if (SOUND_COMMANDS.indexOf(command) >= 0) return soundRunner ? soundRunner(command, a, b) : "?sound off"
         // display
         if (command == "t") { basic.showString(rest, scrollInterval); return "" }
         if (command == "n") { basic.showNumber(a, scrollInterval); return "" }
@@ -254,7 +243,7 @@ namespace jtScratch {
         if (command == "u") { led.unplot(a, b); return "" }
         if (command == "o") { led.toggle(a, b); return "" }
         if (command == "q") return flag(led.point(a, b))
-        if (command == "bg") { led.plotBarGraph(a, b); return "" }
+        if (command == "bg") { barGraph(a, b); return "" }
         if (command == "br") { led.setBrightness(a); return "" }
         if (command == "gb") return "" + led.brightness()
         // input
@@ -281,7 +270,7 @@ namespace jtScratch {
             if (GESTURE_NAMES.indexOf(rest) >= POLLED_GESTURES) watchHighGesture(rest)
             return ""
         }
-        if (command == "tc") return flag(input.pinIsPressed(touchPin(a)))
+        if (command == "tc") return a < 0 || a > 2 ? "?bad pin" : flag(input.pinIsPressed(touchPin(a)))
         if (command == "tw") {
             if (a < 0 || a > 2) return "?bad pin"
             if (touchWatched.indexOf(a) < 0) {
@@ -294,17 +283,6 @@ namespace jtScratch {
         if (command == "hd") return "" + input.compassHeading()
         if (command == "mf") return "" + input.magneticForce(dimension(rest))
         if (command == "cc") { input.calibrateCompass(); return "" }
-        // music
-        if (command == "pt") { music.playTone(a, b); return "" }
-        if (command == "rt") { music.ringTone(a); return "" }
-        if (command == "rs") { music.rest(a); return "" }
-        if (command == "ms") { music.stopAllSounds(); return "" }
-        if (command == "vo") { music.setVolume(a); return "" }
-        if (command == "tp") { music.setTempo(a); return "" }
-        if (command == "ml") {
-            music.startMelody(music.builtInMelody(melody(a)), MelodyOptions.Once)
-            return ""
-        }
         // pins
         if (command == "dw" || command == "dr" || command == "pl") {
             if (!isDigitalPin(a)) return "?bad pin"
@@ -476,6 +454,18 @@ namespace jtScratch {
     //% weight=80
     export function onMessage(handler: (receivedText: string) => void): void {
         messageHandler = handler
+    }
+
+    /**
+     * Let Scratch play sounds. Put this in "on start". Without it, a program for the micro:bit V1 has more room.
+     */
+    //% blockId=jtscratch_use_sounds
+    //% block="let Scratch play sounds"
+    //% block.loc.ja="Scratchから音を鳴らせるようにする"
+    //% jsdoc.loc.ja="Scratchの音のブロックを使えるようにします。「最初だけ」の中に置きます。V1では、置かないほうが大きなプログラムを作れます。"
+    //% weight=60
+    export function useSounds(): void {
+        soundRunner = runSound
     }
 
     /**

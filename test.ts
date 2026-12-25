@@ -3,6 +3,7 @@
 input.onButtonPressed(Button.A, function () {
     led.toggle(0, 0)
 })
+jtScratch.useSounds()
 jtScratch.startUsb()
 // Send each message back. "lines" and "long <character>" check a line break and long messages;
 // "refuse" and "accept" switch the commands from Scratch.
