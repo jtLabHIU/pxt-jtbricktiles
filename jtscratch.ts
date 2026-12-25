@@ -2,8 +2,9 @@
  * jtScratch extension for MakeCode
  *
  * Runs the commands that Scratch sends to the micro:bit, one line each:
- * "<ID> <command> [arguments...]". Each command runs in its own fiber and is answered with
- * "<ID> <value>" when it finishes ("<ID> ?<reason>" on an error). Lines starting with "!" are events:
+ * "<ID> <command> [arguments...]". Up to MAX_RUNNING commands run at the same time, each in its own
+ * fiber, and the others wait. Each one is answered with "<ID> <value>" when it finishes ("<ID> ?<reason>" on an
+ * error). Lines starting with "!" are events:
  *   !b A | !b B | !b AB      button pressed and released
  *   !g <gesture>             gesture (shake, logoUp, ..., freeFall; 3g, 6g, 8g after "gw <name>")
  *   !t <pin>                 pin P0-P2 touched and released (after "tw <pin>")
@@ -42,8 +43,18 @@ namespace jtScratch {
     // The longest message to Scratch (characters).
     const MAX_MESSAGE = 50
 
+    // How many commands may run at the same time. With two, the V1 still runs out of memory (020) after
+    // using the radio for a while, so it runs them one by one.
+    const MAX_RUNNING = 20
+    const MAX_RUNNING_V1 = 1
+
     let writeLine: (line: string) => void = null
     let messageHandler: (receivedText: string) => void = null
+    // The lines and the messages that wait to be handled.
+    let lines: string[] = []
+    let running = 0
+    let messages: string[] = []
+    let handlingMessages = false
     let refusing = false
     let soundRunner: (command: string, a: number, b: number) => string = null
     let barHigh = 0
@@ -67,6 +78,11 @@ namespace jtScratch {
 
     function notify(event: string) {
         if (!refusing) send("!" + event)
+    }
+
+    // The V1 has 16 KB of RAM, the V2 128 KB.
+    function isV1(): boolean {
+        return control.ramSize() < 65536
     }
 
     // The pins of MakeCode are numbered 100 + n in every version.
@@ -221,11 +237,17 @@ namespace jtScratch {
         if (command == "dn") return control.deviceName()
         // message: answered at once, without waiting for the user's program
         if (command == "m") {
-            if (messageHandler) control.inBackground(function () { messageHandler(rest) })
+            if (messageHandler) {
+                messages.push(rest)
+                if (!handlingMessages) {
+                    handlingMessages = true
+                    control.inBackground(handleMessages)
+                }
+            }
             return ""
         }
         if (refusing) return "?commands off"
-        if (V2_COMMANDS.indexOf(command) >= 0) return runV2(command, a)
+        if (V2_COMMANDS.indexOf(command) >= 0) return isV1() ? "?V2 only" : runV2(command, a)
         if (SOUND_COMMANDS.indexOf(command) >= 0) return soundRunner ? soundRunner(command, a, b) : "?sound off"
         // display
         if (command == "t") { basic.showString(rest, scrollInterval); return "" }
@@ -352,6 +374,17 @@ namespace jtScratch {
         }
     }
 
+    // Give the messages to the user's program one by one, in the order they came.
+    function handleMessages() {
+        while (messages.length > 0) messageHandler(messages.shift())
+        handlingMessages = false
+    }
+
+    function runLines() {
+        while (lines.length > 0) handle(lines.shift())
+        running--
+    }
+
     // Run one received line, "<ID> <command> [arguments...]", and send the reply.
     function handle(line: string) {
         const parts = line.split(" ")
@@ -377,7 +410,12 @@ namespace jtScratch {
      * Handle one line from Scratch, without the newline.
      */
     export function receive(line: string): void {
-        if (writeLine && line.length > 0) control.inBackground(function () { handle(line) })
+        if (!writeLine || line.length == 0) return
+        lines.push(line)
+        if (running < (isV1() ? MAX_RUNNING_V1 : MAX_RUNNING)) {
+            running++
+            control.inBackground(runLines)
+        }
     }
 
     // Read the lines from the USB cable. serial.readUntil() returns everything that has arrived when it
@@ -444,12 +482,12 @@ namespace jtScratch {
     }
 
     /**
-     * Do something when a message comes from Scratch.
+     * Do something when a message comes from Scratch. Messages in a row are handled one by one.
      */
     //% blockId=jtscratch_on_message
     //% block="on message $receivedText from Scratch"
     //% block.loc.ja="Scratchからメッセージを受け取ったとき $receivedText"
-    //% jsdoc.loc.ja="Scratchからメッセージが届いたときに、中のブロックを実行します。"
+    //% jsdoc.loc.ja="Scratchからメッセージが届いたときに、中のブロックを実行します。続けて届いたときは、1つずつ順番に実行します。"
     //% draggableParameters="reporter"
     //% weight=80
     export function onMessage(handler: (receivedText: string) => void): void {
