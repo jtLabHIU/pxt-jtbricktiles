@@ -1,0 +1,16 @@
+{
+    "name": "pxt-jtscratch",
+    "version": "0.0.1",
+    "description": "MakeCode extension for micro:bit to work with jtScratch / jtS3H",
+    "dependencies": {
+        "core": "*"
+    },
+    "files": [
+        "README.md",
+        "main.ts"
+    ],
+    "supportedTargets": [
+        "microbit"
+    ],
+    "public": true
+}
