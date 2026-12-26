@@ -2,6 +2,10 @@ name: MakeCode check
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 0 * * 1' # Mondays at 9:17 in Japan
 
 permissions:
   contents: read
@@ -16,14 +20,23 @@ defaults:
 
 jobs:
   check:
+    name: ${{ matrix.editor }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - editor: live
+            url: https://makecode.microbit.org/
+          - editor: beta
+            url: https://makecode.microbit.org/beta
     steps:
       - name: Get the extension
         uses: actions/checkout@v7
 
-      - name: Select the live MakeCode editor
+      - name: Select the MakeCode editor
         run: |
-          echo '{"targetWebsite": "https://makecode.microbit.org/"}' > mkc.json
+          echo '{"targetWebsite": "${{ matrix.url }}"}' > mkc.json
 
       - name: Compile
         run: npx --yes makecode@1.3.6 build 2>&1 | tee compile.log
@@ -51,6 +64,7 @@ jobs:
           fi
 
       - name: Check the version of MakeCode
+        if: matrix.editor == 'live'
         run: |
           version=$(grep -oP 'using editor: \S+ v\K[0-9.]+' compile.log)
           echo "MakeCode: $version (verified: $VERIFIED_VERSION)" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -66,7 +80,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="MakeCode check failed"
+          title="MakeCode check failed (${{ matrix.editor }})"
           count=$(gh issue list --state open --limit 100 --json title --jq "map(select(.title == \"$title\")) | length")
           if [ "$count" -gt 0 ]; then
             echo "The issue is already open."
