@@ -16,3 +16,25 @@ jobs:
 
       - name: Compile
         run: npx --yes makecode@1.3.6 build
+
+      - name: Compile a small program with radio
+        run: |
+          jq '.dependencies.radio = "*"' pxt.json > new.json
+          mv new.json pxt.json
+          cat > test.ts <<'EOF'
+          radio.setGroup(1)
+          jtScratch.startUsb()
+          jtScratch.onMessage(function (receivedText: string) {
+              jtScratch.sendMessage(receivedText)
+          })
+          EOF
+          npx --yes makecode@1.3.6 build
+
+      - name: Check the free space for the V1
+        run: |
+          free=$(grep -oP 'with \K\d+(?= free)' built/mbdal-binary.asm)
+          echo "Free space for the V1: $free bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$free" -lt 8000 ]; then
+            echo "::error::Less than 8000 bytes are free for the V1"
+            exit 1
+          fi
