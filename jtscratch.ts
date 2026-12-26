@@ -23,7 +23,7 @@
  *
  * Copyright (C) 2026 jtLab, Hokkaido Information University
  */
-//% color=#4C97FF icon="\uf6be" block="jtScratch"
+//% color=#4C97FF icon="\uf1b0" block="jtScratch"
 namespace jtScratch {
     export enum Commands {
         //% block="accept"
