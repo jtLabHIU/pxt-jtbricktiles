@@ -7,4 +7,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Hello from GitHub Actions"
+      - name: Get the extension
+        uses: actions/checkout@v7
+
+      - name: Select the live MakeCode editor
+        run: |
+          echo '{"targetWebsite": "https://makecode.microbit.org/"}' > mkc.json
+
+      - name: Compile
+        run: npx --yes makecode@1.3.6 build
