@@ -7,6 +7,13 @@ permissions:
   contents: read
   issues: write
 
+env:
+  VERIFIED_VERSION: 8
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -19,7 +26,7 @@ jobs:
           echo '{"targetWebsite": "https://makecode.microbit.org/"}' > mkc.json
 
       - name: Compile
-        run: npx --yes makecode@1.3.6 build
+        run: npx --yes makecode@1.3.6 build 2>&1 | tee compile.log
 
       - name: Compile a small program with radio
         run: |
@@ -38,8 +45,17 @@ jobs:
         run: |
           free=$(grep -oP 'with \K\d+(?= free)' built/mbdal-binary.asm)
           echo "Free space for the V1: $free bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$free" -lt 20000 ]; then
+          if [ "$free" -lt 8000 ]; then
             echo "::error::Less than 8000 bytes are free for the V1"
+            exit 1
+          fi
+
+      - name: Check the version of MakeCode
+        run: |
+          version=$(grep -oP 'using editor: \S+ v\K[0-9.]+' compile.log)
+          echo "MakeCode: $version (verified: $VERIFIED_VERSION)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "${version%%.*}" != "$VERIFIED_VERSION" ]; then
+            echo "::error::MakeCode $version has not been verified yet"
             exit 1
           fi
 
@@ -56,4 +72,15 @@ jobs:
             echo "The issue is already open."
             exit 0
           fi
-          gh issue create --title "$title" --body "The automatic check with MakeCode failed. See $RUN_URL"
+          cat > body.md <<EOF
+          MakeCodeの自動確認で問題が見つかりました。
+          実行結果: $RUN_URL
+
+          大きな版が変わったときは、V1とV2の実機で次を確かめます。
+          - [ ] 起動してエラー番号が出ない（V1は「無線」ありとなし）
+          - [ ] 命令とメッセージに返答する
+          - [ ] 「無線」が届く
+          - [ ] V2で音が鳴る
+          - [ ] check.ymlのVERIFIED_VERSIONを新しい版に書き換える
+          EOF
+          gh issue create --title "$title" --body-file body.md
