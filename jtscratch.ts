@@ -200,6 +200,18 @@ namespace jtScratch {
         return value ? "1" : "0"
     }
 
+    // The same as input.soundLevel() and input.logoIsPressed(), which only a V2 has. Using those makes MakeCode
+    // warn everyone who downloads to a V1, though this program never calls them there.
+    //% shim=input::soundLevel
+    function soundLevel(): number {
+        return 0
+    }
+
+    //% shim=input::logoIsPressed
+    function logoIsPressed(): boolean {
+        return false
+    }
+
     // Commands of the micro:bit V2 only.
     const V2_COMMANDS = ["sl", "lg", "lw"]
     const SOUND_COMMANDS = ["pt", "rt", "rs", "ms", "vo", "tp", "ml", "se", "sp"]
@@ -260,8 +272,8 @@ namespace jtScratch {
     }
 
     function runV2(command: string, a: number): string {
-        if (command == "sl") return "" + input.soundLevel()
-        if (command == "lg") return flag(input.logoIsPressed())
+        if (command == "sl") return "" + soundLevel()
+        if (command == "lg") return flag(logoIsPressed())
         logoWatched = true
         return ""
     }
@@ -420,7 +432,7 @@ namespace jtScratch {
             }
 
             if (logoWatched) {
-                const logo = input.logoIsPressed()
+                const logo = logoIsPressed()
                 const touched = logo && !lastLogo
                 lastLogo = logo
                 if (touched) notify("l")
