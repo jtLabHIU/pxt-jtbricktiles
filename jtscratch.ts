@@ -10,8 +10,13 @@
  * waiting or running is not started twice, and one that has finished is only answered again. "hi", which starts a
  * connection, forgets the finished ones, since the IDs start over.
  *
+ * Characters can be lost too, which could turn a command into another one. A line may therefore carry two
+ * check characters: "<ID>*<check> <command> [arguments...]". One that does not match is ignored, and Scratch
+ * sends it again. After a line with a check, every line to Scratch has one as well ("<ID>*<check> <value>",
+ * "!b*<check> A"), and a line without one is ignored, until "hi" comes without a check.
+ *
  * Lines starting with "!" are events:
- *   !s <version>             this program started (USB only); the same text as the reply of "hi"
+ *   !s <versions>            this program started (USB only); the same text as the reply of "hi"
  *   !b A | !b B | !b AB      button pressed and released
  *   !g <gesture>             gesture (shake, logoUp, ..., freeFall; 3g, 6g, 8g after "gw <name>")
  *   !t <pin>                 pin P0-P2 touched and released (after "tw <pin>")
@@ -41,7 +46,9 @@ namespace jtScratch {
         Refuse
     }
 
-    const PROGRAM_VERSION = "jtScratch-uart 3"
+    // The protocol version: the number goes up only when the way of talking to Scratch changes. It is not
+    // the version of this extension or of jtS3H.
+    const PROTOCOL_VERSION = "jtScratch-uart 4"
     // How often the buttons, gestures and touches are looked at (ms).
     const WATCH_INTERVAL = 20
     // How long to wait for more bytes from the USB cable (ms), and how many to keep without a newline.
@@ -69,6 +76,8 @@ namespace jtScratch {
     let messages: string[] = []
     let handlingMessages = false
     let refusing = false
+    // Whether the lines carry a check.
+    let checking = false
     let soundRunner: (command: string, a: number, b: number) => string = null
     let barHigh = 0
     let barHighTime = 0
@@ -81,8 +90,26 @@ namespace jtScratch {
     let logoWatched = false
     let gesturesWatched: string[] = []
 
+    // The two check characters of a line: the sum of its characters, and the sum of those sums, each as one
+    // of the 94 printable characters after the space.
+    function check(line: string): string {
+        let a = 0
+        let b = 0
+        for (let k = 0; k < line.length; k++) {
+            a = (a + line.charCodeAt(k)) % 94
+            b = (b + a) % 94
+        }
+        return String.fromCharCode(33 + a) + String.fromCharCode(33 + b)
+    }
+
     // Send one whole line; fibers wait for their turn, so two lines never mix and the order stays.
     function send(line: string) {
+        if (checking) {
+            // The check comes after the first word: "12*<check> 25", "!l*<check>".
+            const space = line.indexOf(" ")
+            const end = space < 0 ? line.length : space
+            line = line.substr(0, end) + "*" + check(line) + line.substr(end)
+        }
         const turn = nextTurn++
         while (turn != currentTurn) basic.pause(1)
         writeLine(line)
@@ -98,9 +125,9 @@ namespace jtScratch {
         return control.ramSize() < 65536
     }
 
-    // The version of this program and of the micro:bit, such as "jtScratch-uart 3 V2".
+    // The protocol version and the version of the micro:bit, such as "jtScratch-uart 4 V2".
     function hello(): string {
-        return PROGRAM_VERSION + (isV1() ? " V1" : " V2")
+        return PROTOCOL_VERSION + (isV1() ? " V1" : " V2")
     }
 
     // The pins of MakeCode are numbered 100 + n in every version.
@@ -456,8 +483,20 @@ namespace jtScratch {
         if (!writeLine) return
         const space = line.indexOf(" ")
         if (space <= 0) return
+        let id = line.substr(0, space)
+        const star = id.indexOf("*")
+        if (star > 0) {
+            // Without the check, the line reads "<ID> <command> [arguments...]".
+            line = id.substr(0, star) + line.substr(space)
+            if (check(line) != id.substr(star + 1)) return
+            id = id.substr(0, star)
+            checking = true
+        } else if (checking) {
+            // A damaged line may have lost its "*".
+            if (line.substr(space + 1) != "hi") return
+            checking = false
+        }
         // Sent again while the command waits or runs: the reply comes when it finishes.
-        const id = line.substr(0, space)
         if (unfinished.indexOf(id) >= 0) return
         unfinished.push(id)
         lines.push(line)
