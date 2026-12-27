@@ -1,5 +1,5 @@
-# pxt-jtscratch
-MakeCode extension for micro:bit to work with jtScratch / jtS3H
+# pxt-jtbricktiles
+MakeCode extension for micro:bit to work with jtBrickTiles / jtS3H
 
 ## License
 

@@ -47,9 +47,9 @@ jobs:
           mv new.json pxt.json
           cat > test.ts <<'EOF'
           radio.setGroup(1)
-          jtScratch.startUsb()
-          jtScratch.onMessage(function (receivedText: string) {
-              jtScratch.sendMessage(receivedText)
+          jtBrickTiles.startUsb()
+          jtBrickTiles.onMessage(function (receivedText: string) {
+              jtBrickTiles.sendMessage(receivedText)
           })
           EOF
           npx --yes makecode@1.3.6 build

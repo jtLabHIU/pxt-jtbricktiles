@@ -3,21 +3,21 @@
 input.onButtonPressed(Button.A, function () {
     led.toggle(0, 0)
 })
-jtScratch.useSounds()
-jtScratch.startUsb()
+jtBrickTiles.useSounds()
+jtBrickTiles.startUsb()
 // Send each message back. "lines" and "long <character>" check a line break and long messages;
 // "refuse" and "accept" switch the commands from Scratch.
-jtScratch.onMessage(function (receivedText: string) {
+jtBrickTiles.onMessage(function (receivedText: string) {
     if (receivedText == "lines") {
-        jtScratch.sendMessage("a\nb")
-        jtScratch.sendMessage("0123456789012345678901234567890123456789012345678901234567890")
+        jtBrickTiles.sendMessage("a\nb")
+        jtBrickTiles.sendMessage("0123456789012345678901234567890123456789012345678901234567890")
     } else if (receivedText.substr(0, 5) == "long ") {
         let text = ""
         for (let k = 0; k < 60; k++) text += receivedText.substr(5)
-        jtScratch.sendMessage(text)
+        jtBrickTiles.sendMessage(text)
     } else {
-        if (receivedText == "refuse") jtScratch.setCommands(jtScratch.Commands.Refuse)
-        if (receivedText == "accept") jtScratch.setCommands(jtScratch.Commands.Accept)
-        jtScratch.sendMessage(receivedText)
+        if (receivedText == "refuse") jtBrickTiles.setCommands(jtBrickTiles.Commands.Refuse)
+        if (receivedText == "accept") jtBrickTiles.setCommands(jtBrickTiles.Commands.Accept)
+        jtBrickTiles.sendMessage(receivedText)
     }
 })

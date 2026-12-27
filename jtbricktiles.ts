@@ -1,5 +1,5 @@
 /**
- * jtScratch extension for MakeCode
+ * jtBrickTiles extension for MakeCode
  *
  * Runs the commands that Scratch sends to the micro:bit, one line each:
  * "<ID> <command> [arguments...]". Up to MAX_RUNNING commands run at the same time, each in its own
@@ -35,8 +35,8 @@
  *
  * Copyright (C) 2026 jtLab, Hokkaido Information University
  */
-//% color=#4C97FF icon="\uf1b0" block="jtScratch"
-namespace jtScratch {
+//% color=#4C97FF icon="\uf1b0" block="jtBrickTiles"
+namespace jtBrickTiles {
     export enum Commands {
         //% block="accept"
         //% block.loc.ja="受け付ける"
@@ -48,7 +48,7 @@ namespace jtScratch {
 
     // The protocol version: the number goes up only when the way of talking to Scratch changes. It is not
     // the version of this extension or of jtS3H.
-    const PROTOCOL_VERSION = "jtScratch-uart 4"
+    const PROTOCOL_VERSION = "jtBrickTiles-uart 4"
     // How often the buttons, gestures and touches are looked at (ms).
     const WATCH_INTERVAL = 20
     // How long to wait for more bytes from the USB cable (ms), and how many to keep without a newline.
@@ -125,7 +125,7 @@ namespace jtScratch {
         return control.ramSize() < 65536
     }
 
-    // The protocol version and the version of the micro:bit, such as "jtScratch-uart 4 V2".
+    // The protocol version and the version of the micro:bit, such as "jtBrickTiles-uart 4 V2".
     function hello(): string {
         return PROTOCOL_VERSION + (isV1() ? " V1" : " V2")
     }
@@ -546,7 +546,7 @@ namespace jtScratch {
     /**
      * Start talking to Scratch over the USB cable. Put this in "on start".
      */
-    //% blockId=jtscratch_start_usb
+    //% blockId=jtbricktiles_start_usb
     //% block="start talking to Scratch over USB"
     //% block.loc.ja="USBでScratchとの通信を始める"
     //% jsdoc.loc.ja="USBケーブルでScratchとの通信を始めます。「最初だけ」の中に置きます。"
@@ -566,7 +566,7 @@ namespace jtScratch {
      * Send a message to Scratch. Use letters, digits and symbols of ASCII, up to 50 characters.
      * @param text the message, eg: "hello"
      */
-    //% blockId=jtscratch_send_message
+    //% blockId=jtbricktiles_send_message
     //% block="send message $text to Scratch"
     //% block.loc.ja="Scratchへメッセージ $text を送る"
     //% jsdoc.loc.ja="Scratchへメッセージを送ります。半角の英数字と記号で、50文字まで送れます。"
@@ -586,7 +586,7 @@ namespace jtScratch {
     /**
      * Do something when a message comes from Scratch. Messages in a row are handled one by one.
      */
-    //% blockId=jtscratch_on_message
+    //% blockId=jtbricktiles_on_message
     //% block="on message $receivedText from Scratch"
     //% block.loc.ja="Scratchからメッセージを受け取ったとき $receivedText"
     //% jsdoc.loc.ja="Scratchからメッセージが届いたときに、中のブロックを実行します。続けて届いたときは、1つずつ順番に実行します。"
@@ -599,7 +599,7 @@ namespace jtScratch {
     /**
      * Let Scratch play sounds. Put this in "on start". Without it, a program for the micro:bit V1 has more room.
      */
-    //% blockId=jtscratch_use_sounds
+    //% blockId=jtbricktiles_use_sounds
     //% block="let Scratch play sounds"
     //% block.loc.ja="Scratchから音を鳴らせるようにする"
     //% jsdoc.loc.ja="Scratchの音のブロックを使えるようにします。「最初だけ」の中に置きます。V1では、置かないほうが大きなプログラムを作れます。"
@@ -611,7 +611,7 @@ namespace jtScratch {
     /**
      * Accept or refuse the commands from Scratch. While they are refused, only messages are exchanged.
      */
-    //% blockId=jtscratch_set_commands
+    //% blockId=jtbricktiles_set_commands
     //% block="$mode commands from Scratch"
     //% block.loc.ja="Scratchからの命令を $mode"
     //% jsdoc.loc.ja="Scratchからの命令を受け付けるかを切り替えます。受け付けない間は、メッセージだけをやりとりします。"

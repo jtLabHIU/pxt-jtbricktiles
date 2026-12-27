@@ -1,7 +1,7 @@
 {
-    "name": "pxt-jtscratch",
+    "name": "pxt-jtbricktiles",
     "version": "0.0.1",
-    "description": "MakeCode extension for micro:bit to work with jtScratch / jtS3H",
+    "description": "MakeCode extension for micro:bit to work with jtBrickTiles / jtS3H",
     "license": "MIT",
     "dependencies": {
         "core": "*",
@@ -9,7 +9,7 @@
     },
     "files": [
         "README.md",
-        "jtscratch.ts"
+        "jtbricktiles.ts"
     ],
     "supportedTargets": [
         "microbit"
