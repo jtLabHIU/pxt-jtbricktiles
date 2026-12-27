@@ -4,7 +4,14 @@
  * Runs the commands that Scratch sends to the micro:bit, one line each:
  * "<ID> <command> [arguments...]". Up to MAX_RUNNING commands run at the same time, each in its own
  * fiber, and the others wait. Each one is answered with "<ID> <value>" when it finishes ("<ID> ?<reason>" on an
- * error). Lines starting with "!" are events:
+ * error).
+ *
+ * Replies can be lost on the way, so Scratch may send a line again with the same ID: a command that is still
+ * waiting or running is not started twice, and one that has finished is only answered again. "hi", which starts a
+ * connection, forgets the finished ones, since the IDs start over.
+ *
+ * Lines starting with "!" are events:
+ *   !s <version>             this program started (USB only); the same text as the reply of "hi"
  *   !b A | !b B | !b AB      button pressed and released
  *   !g <gesture>             gesture (shake, logoUp, ..., freeFall; 3g, 6g, 8g after "gw <name>")
  *   !t <pin>                 pin P0-P2 touched and released (after "tw <pin>")
@@ -12,7 +19,7 @@
  *   !m <text>                message from the user's program
  * Messages are printable ASCII only; Scratch replaces the other characters before sending.
  * While the user's program refuses commands, only "hi", "dn" and "m" run, the other commands are
- * answered with "<ID> ?commands off", and no event but "!m" is sent.
+ * answered with "<ID> ?commands off", and no event but "!s" and "!m" is sent.
  *
  * The sound commands take about 10 KB of the small flash of the micro:bit V1, too much together with
  * "radio". They are built in only when the user's program calls useSounds(); otherwise they are
@@ -34,7 +41,7 @@ namespace jtScratch {
         Refuse
     }
 
-    const PROGRAM_VERSION = "jtScratch-uart 2"
+    const PROGRAM_VERSION = "jtScratch-uart 3"
     // How often the buttons, gestures and touches are looked at (ms).
     const WATCH_INTERVAL = 20
     // How long to wait for more bytes from the USB cable (ms), and how many to keep without a newline.
@@ -47,12 +54,18 @@ namespace jtScratch {
     // using the radio for a while, so it runs them one by one.
     const MAX_RUNNING = 20
     const MAX_RUNNING_V1 = 1
+    // How many replies to keep for lines that are sent again.
+    const MAX_ANSWERED = 20
+    const MAX_ANSWERED_V1 = 1
 
     let writeLine: (line: string) => void = null
     let messageHandler: (receivedText: string) => void = null
     // The lines and the messages that wait to be handled.
     let lines: string[] = []
     let running = 0
+    // The IDs of the commands that wait or run, and the last replies, the oldest first.
+    let unfinished: string[] = []
+    let answered: string[] = []
     let messages: string[] = []
     let handlingMessages = false
     let refusing = false
@@ -83,6 +96,11 @@ namespace jtScratch {
     // The V1 has 16 KB of RAM, the V2 128 KB.
     function isV1(): boolean {
         return control.ramSize() < 65536
+    }
+
+    // The version of this program and of the micro:bit, such as "jtScratch-uart 3 V2".
+    function hello(): string {
+        return PROGRAM_VERSION + (isV1() ? " V1" : " V2")
     }
 
     // The pins of MakeCode are numbered 100 + n in every version.
@@ -243,7 +261,7 @@ namespace jtScratch {
     function run(command: string, args: string[], rest: string): string {
         const a = args.length > 0 ? parseFloat(args[0]) : 0
         const b = args.length > 1 ? parseFloat(args[1]) : 0
-        if (command == "hi") return PROGRAM_VERSION
+        if (command == "hi") return hello()
         if (command == "dn") return control.deviceName()
         // message: answered at once, without waiting for the user's program
         if (command == "m") {
@@ -398,12 +416,27 @@ namespace jtScratch {
     // Run one received line, "<ID> <command> [arguments...]", and send the reply.
     function handle(line: string) {
         const parts = line.split(" ")
-        if (parts.length < 2) return
         const id = parts[0]
         const command = parts[1]
         const args = parts.slice(2)
         const rest = args.join(" ")
-        send(id + " " + run(command, args, rest))
+        if (command == "hi") answered = []
+        let reply = findReply(id)
+        if (!reply) {
+            reply = id + " " + run(command, args, rest)
+            answered.push(reply)
+            if (answered.length > (isV1() ? MAX_ANSWERED_V1 : MAX_ANSWERED)) answered.shift()
+        }
+        unfinished.removeElement(id)
+        send(reply)
+    }
+
+    // The reply that was sent for this ID, or null.
+    function findReply(id: string): string {
+        for (let k = 0; k < answered.length; k++) {
+            if (answered[k].indexOf(id + " ") == 0) return answered[k]
+        }
+        return null
     }
 
     /**
@@ -420,7 +453,13 @@ namespace jtScratch {
      * Handle one line from Scratch, without the newline.
      */
     export function receive(line: string): void {
-        if (!writeLine || line.length == 0) return
+        if (!writeLine) return
+        const space = line.indexOf(" ")
+        if (space <= 0) return
+        // Sent again while the command waits or runs: the reply comes when it finishes.
+        const id = line.substr(0, space)
+        if (unfinished.indexOf(id) >= 0) return
+        unfinished.push(id)
         lines.push(line)
         if (running < (isV1() ? MAX_RUNNING_V1 : MAX_RUNNING)) {
             running++
@@ -468,6 +507,8 @@ namespace jtScratch {
         // serial.writeLine() pads the line with spaces, so send the newline here.
         startWith(function (line: string) { serial.writeString(line + "\n") })
         control.inBackground(readSerial)
+        // After a reset, Scratch has to ask for the events of the pins, the logo and the gestures again.
+        send("!s " + hello())
     }
 
     /**
