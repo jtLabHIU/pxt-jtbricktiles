@@ -1,0 +1,38 @@
+# pxt-jtbricktiles Development Guide
+
+pxt-jtbricktilesは、[jtBrickTiles](https://github.com/jtLabHIU/jtBrickTiles) の環境のうち、micro:bitの中で動くものを持つリポジトリです。
+
+コミットの確認、記録、引き継ぎなどの共通の決まりは、jtBrickTilesの `AGENTS.md` に従います。
+作業の記録も、jtBrickTilesの `records/` に書きます。
+
+## 構成
+
+- `jtbricktiles.ts`・`pxt.json`：MakeCodeの拡張機能として使うために必要なファイルです。`test.ts` は、拡張機能をコンパイルして確かめるためのファイルです。
+- `microbit/`：Bluetoothで使うmicro:bitのプログラムとhex。jtBrickTilesの配布フォルダーに同梱します。`jtbricktiles-gatt-check` は開発用で、同梱しません。
+
+MakeCodeは、一番上の `pxt.json` の `files`・`testFiles` に書いたファイルだけを受け取ります。`microbit/` は拡張機能を使う人には渡りません。
+`pxt.json` と `jtbricktiles.ts` は、一番上から動かしません。
+
+## 拡張機能を変えるとき
+
+- `bluetooth` に依存させません。MakeCodeのユーザープログラムで「無線」と一緒に使えなくなるためです。Bluetoothの送り受けは `microbit/` のプログラムが行います。
+- 固定のhexを作るMakeCodeの版（V2はv7、V1はv4）でもコンパイルできる書き方にします。
+- V1の容量とメモリーに注意します。
+  - 「無線」と一緒に使えることを必須とし、容量の空きを8000バイト以上に保ちます（`check.yml` で確かめます）。
+  - 音の命令は、`useSounds` のブロックを置いたときだけ取り込まれる形を保ちます。
+  - コンパイルできても、動作中にメモリーが足りず020で止まることがあります。V1の実機で確かめます。
+- V2専用の部品の印（`parts`）が付いた関数を直接使いません。V1に書き込むとき、MakeCodeが「互換性のないコード」の画面を出すためです。
+- 命令と返答の形式は、scratch-editorの `jtmicrobit/`・`scratch3_jtmicrobituart`、s3hとそろえます。やりとりの形を変えたときだけ `PROTOCOL_VERSION` の番号を上げます。
+  命令の一覧は `microbit/jtbricktiles-uart/README.md` にあり、変えたときは一緒に直します。
+
+## 固定のhexを作り直すとき
+
+- `microbit/` の各フォルダーのREADMEの手順で作ります。UART版は `microbit/build.sh` を使います。
+- UART版は、`v1/pxt.json`・`v2/pxt.json` に書いたコミットの拡張機能を取り込みます。先に拡張機能の変更をpushしてから、両方のコミットの番号を書き換えます。
+- hexに含まれるソフトウェアやその版が変わった場合は、`THIRD_PARTY_NOTICES.md` と `licenses/` も直します。
+- V1とV2の実機で確かめてからコミットします。
+
+## テスト
+
+- pushすると `check.yml` が、今のMakeCodeと次の版（beta）でコンパイルし、V1の容量の空きを確かめます。毎週月曜にも動きます（数時間遅れることがあります）。
+- 失敗するとIssueができます。MakeCodeの大きな版が変わった場合は、Issueの項目を実機で確かめてから `VERIFIED_VERSION` を書き換えます。
