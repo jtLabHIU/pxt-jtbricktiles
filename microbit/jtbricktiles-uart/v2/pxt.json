@@ -1,0 +1,32 @@
+{
+    "name": "jtbricktiles-uart-v2",
+    "version": "0.0.1",
+    "description": "jtBrickTiles micro:bit (UART) program for the micro:bit V2, for the Scratch extension micro:bit (UART) through jtS3H",
+    "license": "MIT",
+    "dependencies": {
+        "core": "*",
+        "bluetooth": "*",
+        "pxt-jtbricktiles": "github:jtLabHIU/pxt-jtbricktiles#ee6bd796372d131355fc6bede68f1a7bd985228f"
+    },
+    "files": [
+        "main.ts"
+    ],
+    "supportedTargets": [
+        "microbit"
+    ],
+    "preferredEditor": "tsprj",
+    "yotta": {
+        "config": {
+            "microbit-dal": {
+                "bluetooth": {
+                    "open": 1,
+                    "whitelist": 0,
+                    "security_level": null
+                }
+            }
+        }
+    },
+    "disablesVariants": [
+        "mbdal"
+    ]
+}
