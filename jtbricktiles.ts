@@ -452,17 +452,20 @@ namespace jtBrickTiles {
         running--
     }
 
-    // Run one received line, "<ID> <command> [arguments...]", and send the reply.
-    function handle(line: string) {
+    // Run one line, "<ID> <command> [arguments...]", and return the reply.
+    function answer(line: string): string {
         const parts = line.split(" ")
-        const id = parts[0]
-        const command = parts[1]
         const args = parts.slice(2)
-        const rest = args.join(" ")
-        if (command == "hi") answered = []
+        return parts[0] + " " + run(parts[1], args, args.join(" "))
+    }
+
+    // Run one received line and send the reply, or only send it again.
+    function handle(line: string) {
+        const id = line.substr(0, line.indexOf(" "))
+        if (line.substr(id.length + 1) == "hi") answered = []
         let reply = findReply(id)
         if (!reply) {
-            reply = id + " " + run(command, args, rest)
+            reply = answer(line)
             answered.push(reply)
             if (answered.length > (isV1() ? MAX_ANSWERED_V1 : MAX_ANSWERED)) answered.shift()
         }
@@ -485,6 +488,13 @@ namespace jtBrickTiles {
     export function startWith(writer: (line: string) => void): void {
         if (writeLine) return
         writeLine = writer
+    }
+
+    /**
+     * Send the events of the buttons, gestures, touches and the logo. Call this once, after startWith(). A program
+     * for the micro:bit V1 with Bluetooth has no room for it; Scratch asks for the state ("st") there instead.
+     */
+    export function startEvents(): void {
         control.inBackground(watchInputs)
     }
 
@@ -516,6 +526,15 @@ namespace jtBrickTiles {
             running++
             control.inBackground(runLines)
         }
+    }
+
+    /**
+     * Handle one line from Scratch at once, and send the reply before returning. A program for the micro:bit V1
+     * with Bluetooth uses this instead of receive(): it has no memory for another fiber or for keeping the
+     * replies (020). The line must have no check, and must not be sent again.
+     */
+    export function receiveNow(line: string): void {
+        if (writeLine && line.indexOf(" ") > 0) send(answer(line))
     }
 
     // Read the lines from the USB cable. serial.readUntil() returns everything that has arrived when it
@@ -557,6 +576,7 @@ namespace jtBrickTiles {
         serial.setRxBufferSize(254)
         // serial.writeLine() pads the line with spaces, so send the newline here.
         startWith(function (line: string) { serial.writeString(line + "\n") })
+        startEvents()
         control.inBackground(readSerial)
         // After a reset, Scratch has to ask for the events of the pins, the logo and the gestures again.
         send("!s " + hello())
