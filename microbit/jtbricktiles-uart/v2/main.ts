@@ -25,6 +25,16 @@ bluetooth.onBluetoothDisconnected(function () {
     basic.pause(300)
     basic.clearScreen()
 })
+// While values were read all the time, all sending stopped every few minutes until the next disconnect. Sending waits
+// for the event MICROBIT_UART_S_EVT_TX_EMPTY (3) of MICROBIT_ID_NOTIFY (1023), and the runtime drops events while 10
+// of them are queued, so the event was probably lost. Repeating it wakes the sender up; one that is still waiting
+// for the confirmation just goes back to waiting. With this, sending did not stop any more.
+control.inBackground(function () {
+    while (true) {
+        basic.pause(500)
+        control.raiseEvent(1023, 3)
+    }
+})
 basic.showIcon(IconNames.Diamond)
 basic.pause(500)
 basic.clearScreen()
