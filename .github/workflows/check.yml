@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
   schedule:
     - cron: '17 0 * * 1' # Mondays at 9:17 in Japan
 
@@ -73,8 +74,9 @@ jobs:
             exit 1
           fi
 
+      # A pull request shows the failure by itself.
       - name: Open an issue
-        if: failure()
+        if: failure() && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
