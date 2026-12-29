@@ -27,7 +27,8 @@ MakeCodeは、一番上の `pxt.json` の `files`・`testFiles` に書いたフ�
 
 ## 固定のhexを作り直すとき
 
-- `microbit/` の各フォルダーのREADMEの手順で作ります。UART版は `microbit/build.sh` を使います。
+- `microbit/build.sh` で作ります（jtBrickTilesの環境では `jtBrickTiles build microbit`）。確認用の `jtbricktiles-gatt-check` だけは、READMEの手順でMakeCodeの画面から作ります。
+- 使ったMakeCodeの版が `THIRD_PARTY_NOTICES.md` の表と違うと、`build.sh` は置き換えずに止まります。GATT版は最新のMakeCodeで作るため、版が上がると止まります。
 - UART版は、`v1/pxt.json`・`v2/pxt.json` に書いたコミットの拡張機能を取り込みます。先に拡張機能の変更をpushしてから、両方のコミットの番号を書き換えます。
 - hexに含まれるソフトウェアやその版が変わった場合は、`THIRD_PARTY_NOTICES.md` と `licenses/` も直します。
 - V1とV2の実機で確かめてからコミットします。

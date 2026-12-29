@@ -8,6 +8,7 @@ Scratchの拡張機能 **micro:bit (GATT)** で使う、micro:bitの土台のプ
 
 このフォルダーのhexファイルを、micro:bitに書き込みます（USBでつなぎ、MICROBITドライブにコピーします）。
 USBハブを通すと書き込みに失敗することがあるので、PCに直接つなぎます。
+jtBrickTilesの環境では、`jtBrickTiles flash gatt` で、V1とV2に合うhexを選んで書き込めます。
 
 - micro:bit V2：`jtbricktiles-gatt-v2.hex`。6つのサービスをすべて開始し、イベント以外のすべてのブロックが使えます。
 - micro:bit V1：`jtbricktiles-gatt-v1.hex`。LEDとボタンのサービスだけを開始します（下の「micro:bit V1」）。
@@ -103,15 +104,24 @@ control.onEvent(9001, 0, function () {
 
 ## hexファイルの作り方
 
-`main.ts` または `main-v1.ts` を変えたときは、hexファイルを作り直します。
-エディターは https://makecode.microbit.org/ （最新版）を使います。
+`main.ts` または `main-v1.ts` を変えたときは、1つ上のフォルダーの `build.sh` で、V1用とV2用のhexを作り直します。
+Node.js（npm）とインターネットへの接続が要ります。jtBrickTilesの環境では、`jtBrickTiles build microbit gatt` でも作れます。
 
-1. 新しいプロジェクトを作り、**拡張機能** から **bluetooth** を追加します。
+```sh
+bash microbit/build.sh gatt
+```
+
+- 最新のMakeCode（https://makecode.microbit.org/）で作ります。THIRD_PARTY_NOTICES.mdの表と版が違うと、hexを置き換えずに止まります。
+  その場合は、表とライセンスを直してから作り直し、V1とV2の実機で確かめます。
+- ペアリング不要の設定（`pxt.json` の `"open": 1`）で作ります。
+- できたhexには編集用のソースが入らないため、MakeCodeに読み込んで編集することはできません。
+
+MakeCodeの画面で作ることもできます。処理を加えて自分用のhexを作るときは、こちらが便利です。
+
+1. https://makecode.microbit.org/ で新しいプロジェクトを作り、**拡張機能** から **bluetooth** を追加します。
    **radio**（無線）を外すか聞かれたら、外します。Bluetoothと無線は同時に使えません。
 2. **JavaScript** の画面に切り替え、中身をすべて `main.ts`（V2用）または `main-v1.ts`（V1用）に置き換えます。
    画面の下の「問題」が0件であることを確かめます（bluetoothを追加し忘れると、ここにエラーが出ます）。
 3. **プロジェクトの設定**（歯車）を開き、**No Pairing Required** を選びます（日本語の画面でも英語で表示されます）。
-   `pxt.json` にもこの設定（`"open": 1`）がありますが、新しいプロジェクトに貼り付ける場合は使われません。
-4. プロジェクト名を `jtbricktiles-gatt-v2`（または `-v1`）にして保存ボタンで保存し、このフォルダーの
-   `jtbricktiles-gatt-v2.hex`（または `jtbricktiles-gatt-v1.hex`）と置き換えます。
-5. 歯車の「説明」に表示されるエディターとランタイムの版が変わった場合は、THIRD_PARTY_NOTICES.mdの表を直します。
+   `pxt.json` にもこの設定がありますが、新しいプロジェクトに貼り付ける場合は使われません。
+4. ダウンロードしたhexをmicro:bitに書き込みます。

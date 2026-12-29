@@ -7,6 +7,7 @@ BluetoothのサービスはUARTだけを使います。
 
 このフォルダーのhexファイルを、micro:bitに書き込みます（USBでつなぎ、MICROBITドライブにコピーします）。
 USBハブを通すと書き込みに失敗することがあるので、PCに直接つなぎます。
+jtBrickTilesの環境では、`jtBrickTiles flash uart` で、V1とV2に合うhexを選んで書き込めます。
 
 - micro:bit V2：`jtbricktiles-uart-v2.hex`
 - micro:bit V1：`jtbricktiles-uart-v1.hex`（V2に書き込んでも動きますが、V1と同じ制約になります）
@@ -19,9 +20,10 @@ hexに含まれるソフトウェアのライセンスは [THIRD_PARTY_NOTICES.m
 Bluetoothで届いた行を拡張機能に渡し、返答を送るだけです。
 
 1つ上のフォルダーの `build.sh` で、2つのhexを作り直します。Node.js（npm）とインターネットへの接続が要ります。
+jtBrickTilesの環境では、`jtBrickTiles build microbit uart` でも作れます。
 
 ```sh
-bash microbit/build.sh
+bash microbit/build.sh uart
 ```
 
 - 取り込む拡張機能のコミットは、`v1/pxt.json` と `v2/pxt.json` の `dependencies` に書いてあります。拡張機能の変更をhexに入れるときは、
@@ -31,7 +33,7 @@ bash microbit/build.sh
 - V2用は、V1用の部分を作りません（`disablesVariants`）。音の命令を入れると、V1の容量を超えるためです。
 - V1用は、実行の途中で空き容量（`free`）を表示します。拡張機能が大きくなって容量を超えると、失敗します。
 - どちらも、ペアリング不要の設定（`"open": 1`）で作ります。
-- MakeCodeやランタイムの版が変わった場合は、THIRD_PARTY_NOTICES.mdの表を直します。
+- MakeCodeやランタイムの版が変わった場合は、THIRD_PARTY_NOTICES.mdの表を直します。表とMakeCodeの版が違うと、hexを置き換えずに止まります。
 
 作り直したら、V1とV2の実機で確かめます。V1は、コンパイルできても動作中にメモリーが足りなくなることがあります。
 
